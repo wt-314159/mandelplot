@@ -2,6 +2,7 @@ use num::complex::Complex;
 use std::str::FromStr;
 use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use std::fs::File;
+use rayon::prelude::*;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -20,7 +21,19 @@ fn main() {
         .expect("Error parsing lower right value");
 
     let mut pixels = vec![0; bounds.0 * bounds.1];
-    render(&mut pixels, bounds, upper_left, lower_right);
+
+    let rows: Vec<&mut [u8]> = pixels.chunks_mut(bounds.0).collect();
+    rows.into_par_iter()
+        .enumerate()
+        .for_each(|(i, row)| {
+        let top = i;
+        let row_bounds = (bounds.0, 1);
+        let row_upper_left = pixel_to_point(bounds, (0, top), upper_left, lower_right);
+        let row_lower_right = pixel_to_point(bounds, (bounds.0, top + 1), upper_left, lower_right);
+
+        render(row, row_bounds, row_upper_left, row_lower_right);
+    });
+
     write_image(&args[1], &mut pixels, bounds)
         .expect("Error writing PNG file");
 }
